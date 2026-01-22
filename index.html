@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Kumruoğlu Aile Ağacı</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: Arial; background:#f4f4f4; margin:0 }
+    header { background:#222; color:#fff; padding:10px }
+    .box { background:#fff; padding:15px; margin:10px; border-radius:8px }
+    input, button { padding:8px; margin:5px 0; width:100% }
+    button { background:#222; color:#fff; border:none; border-radius:6px }
+    .hidden { display:none }
+    .tree { display:flex; flex-wrap:wrap; gap:10px }
+    .member {
+      background:#eee; padding:10px; width:120px;
+      border-radius:8px; text-align:center;
+      cursor:grab;
+    }
+    img { width:80px; height:80px; border-radius:50%; object-fit:cover }
+    #chat { height:200px; overflow:auto; background:#fafafa; padding:10px }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <b>Kumruoğlu Ailesi</b>
+</header>
+
+<!-- GİRİŞ -->
+<div class="box" id="loginBox">
+  <h3>Giriş</h3>
+  <input id="name" placeholder="Ad Soyad (Örn: Mustafa Ali)">
+  <input id="password" type="password" placeholder="Şifre">
+  <button onclick="login()">Giriş Yap</button>
+</div>
+
+<!-- ANA PANEL -->
+<div class="box hidden" id="panel">
+  <h3 id="welcome"></h3>
+  <button onclick="logout()">Çıkış</button>
+
+  <!-- ADMIN -->
+  <div id="adminPanel" class="hidden">
+    <h4>Admin – Üye Ekle</h4>
+    <input id="newName" placeholder="Ad Soyad">
+    <input id="newPass" placeholder="Şifre">
+    <button onclick="addMember()">Üye Ekle</button>
+  </div>
+
+  <!-- FOTO -->
+  <h4>Profil Fotoğrafı</h4>
+  <input type="file" onchange="uploadPhoto(this)">
+
+  <!-- AİLE AĞACI -->
+  <h4>Aile Ağacı (Sürükle Bırak)</h4>
+  <div class="tree" id="tree"></div>
+
+  <!-- MESAJ -->
+  <h4>Grup Mesajlaşma</h4>
+  <div id="chat"></div>
+  <input id="msg" placeholder="Mesaj yaz">
+  <button onclick="sendMsg()">Gönder</button>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+  import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+  import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-storage.js";
+
+  // 🔴 KENDİ FIREBASE CONFIG'İNİ BURAYA KOY
+  const firebaseConfig = {
+    apiKey: "API_KEY",
+    authDomain: "PROJECT.firebaseapp.com",
+    projectId: "PROJECT",
+    storageBucket: "PROJECT.appspot.com",
+    messagingSenderId: "XXXX",
+    appId: "XXXX"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const storage = getStorage(app);
+
+  // DEMO KULLANICILAR
+  let users = [
+    {name:"Mustafa Ali", pass:"07musta07!!", admin:true, photo:""}
+  ];
+
+  let currentUser = null;
+
+  window.login = () => {
+    const n = name.value.trim();
+    const p = password.value.trim();
+    const u = users.find(x => x.name===n && x.pass===p);
+    if(!u){ alert("Hatalı giriş"); return; }
+    currentUser = u;
+    loginBox.classList.add("hidden");
+    panel.classList.remove("hidden");
+    welcome.innerText = "Hoş geldin " + u.name;
+    if(u.admin) adminPanel.classList.remove("hidden");
+    renderTree();
+    loadChat();
+  };
+
+  window.logout = () => location.reload();
+
+  window.addMember = () => {
+    users.push({name:newName.value, pass:newPass.value, admin:false, photo:""});
+    renderTree();
+  };
+
+  function renderTree(){
+    tree.innerHTML="";
+    users.forEach(u=>{
+      const d=document.createElement("div");
+      d.className="member";
+      d.draggable=true;
+      d.innerHTML=`<img src="${u.photo||'https://via.placeholder.com/80'}"><br>${u.name}`;
+      tree.appendChild(d);
+    });
+  }
+
+  window.uploadPhoto = async (inp)=>{
+    const file=inp.files[0];
+    const r=ref(storage,"photos/"+currentUser.name);
+    await uploadBytes(r,file);
+    currentUser.photo=await getDownloadURL(r);
+    renderTree();
+  };
+
+  window.sendMsg = async ()=>{
+    await addDoc(collection(db,"chat"),{
+      name:currentUser.name,
+      text:msg.value,
+      time:Date.now()
+    });
+    msg.value="";
+    loadChat();
+  };
+
+  async function loadChat(){
+    chat.innerHTML="";
+    const q=await getDocs(collection(db,"chat"));
+    q.forEach(d=>{
+      const m=d.data();
+      chat.innerHTML+=`<b>${m.name}:</b> ${m.text}<br>`;
+    });
+    chat.scrollTop=9999;
+  }
+</script>
+
+</body>
+</html>
